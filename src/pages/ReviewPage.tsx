@@ -144,16 +144,16 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       existingComments: Record<number, CoachComment>
     ) => {
       const keyMoves = an.moves
-        .filter((m) => m.isKeyMoment && !existingComments[m.ply])
-        // Prioritize user mistakes/misses/brilliant moves first
+        .filter((m) => m.side === g.userSide && m.isKeyMoment && !existingComments[m.ply])
+        // Prioritize your biggest blunders, missed tactics, and brilliant moves first
         .sort((a, b) => {
           const score = (m: AnalyzedMove) =>
-            (m.side === g.userSide ? 10 : 0) +
             (m.classification === 'blunder' || m.classification === 'miss' ? 5 : 0) +
+            (m.classification === 'brilliant' || m.classification === 'great' ? 3 : 0) +
             (m.motifs.some((mt) => mt.type === 'discovered_check' || mt.type === 'missed_mate') ? 4 : 0);
           return score(b) - score(a);
         })
-        .slice(0, 10);
+        .slice(0, 12);
 
       if (keyMoves.length === 0) return;
 
@@ -283,9 +283,11 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   }, [analysis, currentPly]);
 
   const keyMomentPlies = useMemo(() => {
-    if (!analysis) return [];
-    return analysis.moves.filter((m) => m.isKeyMoment).map((m) => m.ply);
-  }, [analysis]);
+    if (!analysis || !game) return [];
+    return analysis.moves
+      .filter((m) => m.side === game.userSide && m.isKeyMoment)
+      .map((m) => m.ply);
+  }, [analysis, game]);
 
   const goToPly = useCallback(
     (ply: number) => {
@@ -1001,7 +1003,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 }`}
               >
                 <FastForward className="w-3.5 h-3.5" />
-                Key Moments ({keyMomentPlies.length})
+                Your Key Moments ({keyMomentPlies.length})
               </button>
             </div>
           )}
@@ -1252,10 +1254,11 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                             <Compass className="w-3.5 h-3.5" /> Show Refutation
                           </button>
                         )}
-                      {(currentMove.classification === 'blunder' ||
-                        currentMove.classification === 'mistake' ||
-                        currentMove.classification === 'miss' ||
-                        currentMove.classification === 'inaccuracy') && (
+                      {currentMove.side === game.userSide &&
+                        (currentMove.classification === 'blunder' ||
+                          currentMove.classification === 'mistake' ||
+                          currentMove.classification === 'miss' ||
+                          currentMove.classification === 'inaccuracy') && (
                         <button
                           onClick={startRetry}
                           className="flex items-center gap-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs px-3 py-2 transition"
