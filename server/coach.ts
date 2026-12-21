@@ -11,7 +11,7 @@ import type {
 } from '../shared/types.js';
 
 export const DEFAULT_MODELS: Record<CoachProvider, string> = {
-  gemini: 'gemini-4-hydrogen',
+  gemini: 'gemini-4-neon',
   openai: 'gpt-4o-mini',
   anthropic: 'claude-3-5-sonnet-latest',
 };

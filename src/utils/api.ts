@@ -12,7 +12,7 @@ import type {
 
 export function resolveActiveModel(settings: AppSettings): string {
   if (settings.customModelOverride.trim()) return settings.customModelOverride.trim();
-  if (settings.provider === 'gemini') return settings.geminiModel || 'gemini-4-hydrogen';
+  if (settings.provider === 'gemini') return settings.geminiModel || 'gemini-4-neon';
   if (settings.provider === 'openai') return settings.openaiModel || 'gpt-4o-mini';
   return settings.anthropicModel || 'claude-3-5-sonnet-latest';
 }

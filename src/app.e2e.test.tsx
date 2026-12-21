@@ -176,7 +176,7 @@ describe('BoardWithBadge & Full UI Smoke Tests', () => {
         onLogout={vi.fn()}
       />
     );
-    expect(r4.getByText(/gemini-4-hydrogen/i)).toBeTruthy();
+    expect(r4.getByText(/gemini-4-neon/i)).toBeTruthy();
     r4.unmount();
   });
 });

@@ -124,10 +124,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onChange={(e) => update({ geminiModel: e.target.value })}
                 className="w-full rounded-xl bg-[#141310] border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#81b64c]"
               >
-                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Fast &amp; Efficient — Default)</option>
-                <option value="gemini-4-neon">gemini-4-neon (Deeper Reasoning)</option>
+                <option value="gemini-4-neon">gemini-4-neon (Deeper Reasoning — Default)</option>
+                <option value="gemini-4-carbon">gemini-4-carbon (Flagship Frontier)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Faster / Lighter)</option>
                 <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
               </select>
             ) : settings.provider === 'openai' ? (
               <select

@@ -1175,9 +1175,20 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                               <Sparkles className="w-3.5 h-3.5" />
                               {cachedComment.headline}
                             </span>
-                            <span className="text-[10px] font-normal text-zinc-500">
-                              {cachedComment.model}
-                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-[10px] font-normal text-zinc-500">
+                                {cachedComment.model}
+                              </span>
+                              <button
+                                onClick={handleExplainCurrentMove}
+                                disabled={loadingCoach}
+                                className="text-[10px] font-semibold text-zinc-400 hover:text-[#a3d96c] flex items-center gap-1 disabled:opacity-50"
+                                title={`Regenerate with ${resolveActiveModel(settings)}`}
+                              >
+                                <RefreshCw className={`w-3 h-3 ${loadingCoach ? 'animate-spin' : ''}`} />
+                                Re-explain
+                              </button>
+                            </div>
                           </div>
                           <p className="text-xs text-zinc-200 leading-relaxed">
                             {cachedComment.explanation}

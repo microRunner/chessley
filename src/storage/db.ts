@@ -21,7 +21,7 @@ const STORES = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   provider: 'gemini',
-  geminiModel: 'gemini-4-hydrogen',
+  geminiModel: 'gemini-4-neon',
   openaiModel: 'gpt-4o-mini',
   anthropicModel: 'claude-3-5-sonnet-latest',
   customModelOverride: '',
@@ -214,12 +214,27 @@ export const storage = {
   },
 
   async getSettings(): Promise<AppSettings> {
-    const row = await txGet<{ key: string; value: Partial<AppSettings> }>(STORES.meta, 'settings');
-    return { ...DEFAULT_SETTINGS, ...(row?.value || {}) };
+    const row = await txGet<{ key: string; value: Partial<AppSettings> & { migratedToNeon?: boolean } }>(
+      STORES.meta,
+      'settings'
+    );
+    const merged: AppSettings = { ...DEFAULT_SETTINGS, ...(row?.value || {}) };
+    // One-time migration from old hydrogen default to gemini-4-neon
+    if (row?.value && !row.value.migratedToNeon && merged.geminiModel === 'gemini-4-hydrogen') {
+      merged.geminiModel = 'gemini-4-neon';
+      await txPut(STORES.meta, {
+        key: 'settings',
+        value: { ...merged, migratedToNeon: true },
+      });
+    }
+    return merged;
   },
 
   async saveSettings(settings: AppSettings): Promise<void> {
-    await txPut(STORES.meta, { key: 'settings', value: settings });
+    await txPut(STORES.meta, {
+      key: 'settings',
+      value: { ...settings, migratedToNeon: true },
+    });
   },
 
   async exportBackupJson(): Promise<string> {
