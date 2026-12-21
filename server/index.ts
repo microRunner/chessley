@@ -12,6 +12,7 @@ import {
   requireAuth,
 } from './auth.js';
 import {
+  chatWithCoach,
   DEFAULT_MODELS,
   explainKeyMomentsBatch,
   explainSingleMove,
@@ -21,6 +22,7 @@ import {
 import { handleChessComArchives, handleChessComGames } from './chesscom.js';
 import type {
   CoachBatchRequest,
+  CoachChatRequest,
   CoachExplainRequest,
   CoachWhatIfRequest,
   ServerConfigStatus,
@@ -86,6 +88,17 @@ app.post('/api/coach/whatif', requireAuth, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to analyze alternative move.' });
+  }
+});
+
+app.post('/api/coach/chat', requireAuth, async (req, res) => {
+  try {
+    const body = req.body as CoachChatRequest;
+    const headerOverride = req.header('x-provider-api-key');
+    const result = await chatWithCoach(body, headerOverride);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to chat with AI Coach.' });
   }
 });
 

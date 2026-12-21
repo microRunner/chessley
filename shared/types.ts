@@ -268,6 +268,32 @@ export interface CoachBatchResponse {
   model: string;
 }
 
+export interface CoachChatMessage {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface CoachChatRequest {
+  provider: CoachProvider;
+  model: string;
+  playerSkillBand?: string;
+  move: CoachMovePayload;
+  initialCoachSummary?: string;
+  /** Optional Stockfish-verified evaluation if user mentioned a specific alternative move in their question */
+  mentionedMoveEval?: {
+    san: string;
+    evalLabel: string;
+    lineSan: string[];
+  };
+  messages: CoachChatMessage[];
+}
+
+export interface CoachChatResponse {
+  reply: string;
+  provider: CoachProvider;
+  model: string;
+}
+
 export interface ServerConfigStatus {
   authRequired: boolean;
   authenticated: boolean;

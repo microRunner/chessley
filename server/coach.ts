@@ -1,6 +1,8 @@
 import type {
   CoachBatchRequest,
   CoachBatchResponse,
+  CoachChatRequest,
+  CoachChatResponse,
   CoachExplainRequest,
   CoachExplainResponse,
   CoachMovePayload,
@@ -304,6 +306,48 @@ Return ONLY JSON with this exact shape:
     headline: parsed.headline || `What if ${req.candidateMoveSan}?`,
     explanation: parsed.explanation || 'Compare Stockfish’s continuation with the best move arrow.',
     takeaway: parsed.takeaway || `Compare how the opponent responds to ${req.candidateMoveSan} versus ${req.bestMoveSan}.`,
+    provider: req.provider,
+    model: resolvedModel,
+  };
+}
+
+export async function chatWithCoach(
+  req: CoachChatRequest,
+  headerKeyOverride?: string
+): Promise<CoachChatResponse> {
+  const historyLines = req.messages
+    .slice(-10)
+    .map((m) => `${m.role === 'user' ? 'Student' : 'Coach'}: ${m.text}`)
+    .join('\n');
+
+  const extraEvalBlock = req.mentionedMoveEval
+    ? `\nLive Stockfish check for the move the student mentioned (${req.mentionedMoveEval.san}):
+- Evaluation after ${req.mentionedMoveEval.san}: ${req.mentionedMoveEval.evalLabel}
+- Best continuation: ${req.mentionedMoveEval.lineSan.slice(0, 6).join(' ')}\n`
+    : '';
+
+  const prompt = `Student level: ${req.playerSkillBand || 'Intermediate (1000-1600 Elo)'}
+You are having an interactive follow-up conversation with the student about a specific move from their game.
+Answer their latest question or disagreement directly, warmly, and concretely!
+Always stay 100% faithful to Stockfish's lines and the board FEN below—never invent illegal moves or fake material counts. If they push back on a sacrifice (e.g., "the king just takes my bishop!"), walk them clearly through what happens right after the capture using the exact Stockfish line, comparing material + king safety + activity versus the move they played.
+
+VERIFIED POSITION & STOCKFISH DATA:
+${formatMoveContext(req.move)}
+${req.initialCoachSummary ? `Previous coach summary: ${req.initialCoachSummary}\n` : ''}${extraEvalBlock}
+CONVERSATION SO FAR:
+${historyLines}
+
+Reply to the student's latest message in 2-5 clear, conversational sentences.
+Return ONLY JSON with this exact shape:
+{
+  "reply": "Your direct, encouraging, Stockfish-grounded answer to the student's question."
+}`;
+
+  const { raw, resolvedModel } = await invokeLlm(req.provider, req.model, prompt, headerKeyOverride);
+  const parsed = parseJsonResponse<{ reply?: string }>(raw);
+
+  return {
+    reply: parsed.reply || 'Look at Stockfish’s continuation step by step using Show Best Line to see how the tactic plays out.',
     provider: req.provider,
     model: resolvedModel,
   };

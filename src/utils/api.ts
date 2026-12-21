@@ -2,6 +2,8 @@ import type {
   AppSettings,
   CoachBatchRequest,
   CoachBatchResponse,
+  CoachChatRequest,
+  CoachChatResponse,
   CoachExplainRequest,
   CoachExplainResponse,
   CoachWhatIfRequest,
@@ -89,6 +91,19 @@ export const api = {
       body: JSON.stringify(payload),
     });
     return handleJson<CoachExplainResponse>(res);
+  },
+
+  async chatWithCoach(
+    payload: CoachChatRequest,
+    settings: AppSettings
+  ): Promise<CoachChatResponse> {
+    const res = await fetch('/api/coach/chat', {
+      method: 'POST',
+      credentials: 'include',
+      headers: authHeaders(settings),
+      body: JSON.stringify(payload),
+    });
+    return handleJson<CoachChatResponse>(res);
   },
 
   async getChessComArchives(username: string): Promise<{ username: string; archives: string[] }> {

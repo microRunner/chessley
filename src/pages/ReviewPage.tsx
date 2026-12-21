@@ -11,9 +11,11 @@ import {
   FastForward,
   HelpCircle,
   Loader2,
+  MessageCircle,
   Play,
   RefreshCw,
   RotateCcw,
+  Send,
   Sparkles,
   Target,
   X,
@@ -22,6 +24,7 @@ import type {
   AnalyzedMove,
   AppSettings,
   BoardArrow,
+  CoachChatMessage,
   CoachComment,
   CoachMovePayload,
   GameAnalysis,
@@ -124,6 +127,13 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     loadingAi: boolean;
   } | null>(null);
 
+  // Follow-up Coach Chat state (persisted per ply in-session)
+  const [chatByPly, setChatByPly] = useState<Record<number, CoachChatMessage[]>>({});
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
   const moveListRef = useRef<HTMLDivElement | null>(null);
 
@@ -195,6 +205,9 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       setRetryMode(null);
       setWhatIfMode(false);
       setWhatIfResult(null);
+      setChatByPly({});
+      setChatInput('');
+      setChatError('');
       setCoachError('');
       setOrientation(g.userSide === 'w' ? 'white' : 'black');
 
@@ -282,6 +295,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       setLinePreview(null);
       setRetryMode(null);
       setWhatIfResult(null);
+      setChatError('');
       playChessSound('move');
     },
     [analysis]
@@ -362,6 +376,89 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [analysis, goToPly, linePreview, stepNext, stepPrev]);
+
+  const handleSendChat = async (questionText?: string) => {
+    if (!game || !currentMove || chatLoading) return;
+    const text = (questionText ?? chatInput).trim();
+    if (!text) return;
+
+    const ply = currentMove.ply;
+    const prevMessages = chatByPly[ply] || [];
+    const nextMessages: CoachChatMessage[] = [...prevMessages, { role: 'user', text }];
+
+    setChatByPly((prev) => ({ ...prev, [ply]: nextMessages }));
+    if (!questionText) setChatInput('');
+    setChatLoading(true);
+    setChatError('');
+
+    try {
+      // Auto-detect if user asked about a specific legal move from fenBefore (e.g. "Why not Bb3?")
+      let mentionedMoveEval: { san: string; evalLabel: string; lineSan: string[] } | undefined;
+      try {
+        const chess = new Chess(currentMove.fenBefore);
+        const legalMoves = chess.moves({ verbose: true });
+        const tokens = text.split(/[^a-zA-Z0-9+#=-]+/).filter(Boolean);
+        const matched = legalMoves.find((lm) => {
+          const cleanSan = lm.san.replace(/[+#]/g, '');
+          return (
+            lm.san !== currentMove.san &&
+            lm.san !== currentMove.bestMoveSan &&
+            tokens.some((tok) => tok === lm.san || tok === cleanSan)
+          );
+        });
+        if (matched) {
+          chess.move(matched);
+          const ev = await stockfish.evaluatePosition(chess.fen(), 12, 1);
+          const top = ev.lines[0];
+          mentionedMoveEval = {
+            san: matched.san,
+            evalLabel: formatEvalLabel(top?.cp ?? 0, top?.mate ?? null),
+            lineSan: [matched.san, ...(top?.pvSan || [])],
+          };
+        }
+      } catch {
+        // Non-fatal: proceed without extra move eval
+      }
+
+      const cached = coachComments[ply];
+      const initialSummary = cached
+        ? `${cached.headline}: ${cached.explanation} (${cached.takeaway})`
+        : currentMove.fallbackExplanation;
+
+      const resp = await api.chatWithCoach(
+        {
+          provider: settings.provider,
+          model: resolveActiveModel(settings),
+          playerSkillBand: settings.playerSkillBand,
+          move: buildMovePayload(currentMove, game.userSide),
+          initialCoachSummary: initialSummary,
+          mentionedMoveEval,
+          messages: nextMessages,
+        },
+        settings
+      );
+
+      setChatByPly((prev) => ({
+        ...prev,
+        [ply]: [...nextMessages, { role: 'assistant', text: resp.reply }],
+      }));
+
+      setTimeout(() => {
+        const el = chatScrollRef.current;
+        if (el) {
+          if (typeof el.scrollTo === 'function') {
+            el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+          } else {
+            el.scrollTop = el.scrollHeight;
+          }
+        }
+      }, 30);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : 'Could not reach AI Coach.');
+    } finally {
+      setChatLoading(false);
+    }
+  };
 
   const handleExplainCurrentMove = async () => {
     if (!game || !currentMove || loadingCoach) return;
@@ -1265,6 +1362,138 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                         )}
                       </div>
                     )}
+
+                    {/* Interactive Follow-Up Coach Chat */}
+                    <div className="border-t border-white/10 pt-3 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                          <MessageCircle className="w-3.5 h-3.5 text-[#81b64c]" />
+                          Ask Coach a Follow-up
+                        </span>
+                        {(chatByPly[currentMove.ply]?.length || 0) > 0 && (
+                          <button
+                            onClick={() =>
+                              setChatByPly((prev) => {
+                                const copy = { ...prev };
+                                delete copy[currentMove.ply];
+                                return copy;
+                              })
+                            }
+                            className="text-[10px] text-zinc-500 hover:text-zinc-300"
+                          >
+                            Clear chat
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Quick Follow-Up Chips */}
+                      {(chatByPly[currentMove.ply]?.length || 0) === 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {currentMove.bestMoveSan !== currentMove.san && (
+                            <button
+                              onClick={() =>
+                                handleSendChat(
+                                  `Why is ${currentMove.bestMoveSan} better than ${currentMove.san}?`
+                                )
+                              }
+                              disabled={chatLoading}
+                              className="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 transition"
+                            >
+                              Why {currentMove.bestMoveSan} over {currentMove.san}?
+                            </button>
+                          )}
+                          {(currentMove.bestMoveSan.includes('x') ||
+                            currentMove.bestMoveSan.includes('+')) && (
+                            <button
+                              onClick={() =>
+                                handleSendChat(
+                                  `If I play ${currentMove.bestMoveSan}, doesn't the opponent just take my piece?`
+                                )
+                              }
+                              disabled={chatLoading}
+                              className="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 transition"
+                            >
+                              Won't they just take my piece?
+                            </button>
+                          )}
+                          <button
+                            onClick={() =>
+                              handleSendChat('What is the main threat or plan in this position?')
+                            }
+                            disabled={chatLoading}
+                            className="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 transition"
+                          >
+                            Main threat here?
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Chat Messages Thread */}
+                      {(chatByPly[currentMove.ply]?.length || 0) > 0 && (
+                        <div
+                          ref={chatScrollRef}
+                          className="max-h-48 overflow-y-auto space-y-2 pr-1"
+                        >
+                          {chatByPly[currentMove.ply].map((msg, idx) => (
+                            <div
+                              key={idx}
+                              className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                                msg.role === 'user'
+                                  ? 'bg-[#2c2a24] text-white ml-6 border border-white/10'
+                                  : 'bg-[#151411] text-zinc-200 mr-4 border border-[#81b64c]/30'
+                              }`}
+                            >
+                              <div
+                                className={`text-[10px] font-bold mb-0.5 ${
+                                  msg.role === 'user' ? 'text-zinc-400' : 'text-[#a3d96c]'
+                                }`}
+                              >
+                                {msg.role === 'user' ? 'You' : 'Coach Chessley'}
+                              </div>
+                              {msg.text}
+                            </div>
+                          ))}
+                          {chatLoading && (
+                            <div className="rounded-xl px-3 py-2 text-xs text-zinc-400 bg-[#151411] mr-4 border border-white/10 flex items-center gap-1.5">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#81b64c]" />
+                              Coach is thinking...
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {chatError && (
+                        <div className="text-[11px] text-red-300 bg-red-500/15 border border-red-500/30 rounded-lg px-2.5 py-1.5">
+                          {chatError}
+                        </div>
+                      )}
+
+                      {/* Input Form */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleSendChat();
+                        }}
+                        className="flex items-center gap-1.5"
+                      >
+                        <input
+                          type="text"
+                          value={chatInput}
+                          onChange={(e) => setChatInput(e.target.value)}
+                          placeholder={`Ask about ${currentMove.bestMoveSan}, ${currentMove.san}, or another move...`}
+                          disabled={chatLoading}
+                          className="flex-1 rounded-xl bg-[#141310] border border-white/15 px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#81b64c]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={chatLoading || !chatInput.trim()}
+                          className="p-2 rounded-xl bg-[#81b64c] hover:bg-[#93ca5c] disabled:opacity-40 text-[#141310] transition shrink-0"
+                          title="Send question to Coach"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                        </button>
+                      </form>
+                    </div>
                   </>
                 ) : (
                   <div className="text-xs text-zinc-400 py-2">
