@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chessley — Rated Bots &amp; Stockfish-Grounded AI Game Review</title>
+    <meta
+      name="description"
+      content="Self-hosted chess studio with 11 calibrated Stockfish 17.1 bots, Chess.com import, tactical motif detection, interactive Gemini 4 Neon AI Coach chat, and personal mistake drills."
+    />
+    <style>
+      :root {
+        --bg: #161512;
+        --panel: #1f1e1a;
+        --panel-2: #272520;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #ecece8;
+        --muted: #a1a1aa;
+        --green: #81b64c;
+        --green-bright: #a3d96c;
+        --cyan: #22d3ee;
+        --amber: #f59e0b;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+        scroll-behavior: smooth;
+      }
+      a { color: inherit; text-decoration: none; }
+      .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+      /* Header */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        backdrop-filter: blur(12px);
+        background: rgba(22, 21, 18, 0.88);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 900;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+      }
+      .brand-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--green);
+        color: #141310;
+        display: grid;
+        place-items: center;
+        font-size: 18px;
+      }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .nav-links a:hover { color: #fff; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 0.9rem;
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .btn:hover { transform: translateY(-1px); }
+      .btn-primary { background: var(--green); color: #141310; }
+      .btn-primary:hover { background: var(--green-bright); }
+      .btn-secondary {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--border);
+        color: #fff;
+      }
+      .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); }
+
+      /* Hero */
+      .hero {
+        padding: 72px 0 48px;
+        text-align: center;
+        background: radial-gradient(ellipse at top, rgba(129, 182, 76, 0.14), transparent 62%);
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--green-bright);
+        background: rgba(129, 182, 76, 0.14);
+        border: 1px solid rgba(129, 182, 76, 0.35);
+        margin-bottom: 20px;
+      }
+      h1 {
+        margin: 0 auto 18px;
+        max-width: 820px;
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        font-weight: 900;
+      }
+      .highlight {
+        background: linear-gradient(90deg, #81b64c, #b9ec80);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .subtitle {
+        max-width: 680px;
+        margin: 0 auto 28px;
+        color: var(--muted);
+        font-size: 1.08rem;
+      }
+      .hero-cta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-bottom: 44px;
+      }
+      .screenshot-frame {
+        border-radius: 18px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+        background: #141310;
+      }
+      .screenshot-frame img { display: block; width: 100%; height: auto; }
+
+      /* Sections */
+      section { padding: 64px 0; }
+      .section-title {
+        font-size: 1.9rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin: 0 0 10px;
+      }
+      .section-sub {
+        color: var(--muted);
+        margin: 0 0 32px;
+        max-width: 660px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 22px;
+      }
+      .card h3 {
+        margin: 10px 0 8px;
+        font-size: 1.06rem;
+        font-weight: 800;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .icon-badge {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        font-size: 1.25rem;
+        background: rgba(129, 182, 76, 0.15);
+        border: 1px solid rgba(129, 182, 76, 0.35);
+      }
+
+      /* Badges strip */
+      .badges-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .move-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+      }
+      .dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        display: inline-grid;
+        place-items: center;
+        color: #141310;
+        font-size: 0.72rem;
+        font-weight: 900;
+      }
+
+      /* Bots Grid */
+      .bot-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .bot-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .bot-avatar { font-size: 1.7rem; }
+      .bot-name { font-weight: 800; font-size: 0.95rem; }
+      .bot-elo {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--green-bright);
+      }
+      .bot-style { font-size: 0.76rem; color: var(--muted); }
+
+      /* Code block */
+      pre {
+        background: #100f0d;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        overflow-x: auto;
+        font-size: 0.85rem;
+        color: #d4f0b0;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 32px 0 48px;
+        color: var(--muted);
+        font-size: 0.88rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      @media (max-width: 680px) {
+        .nav-links { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container nav">
+        <a href="#" class="brand">
+          <span class="brand-icon">♛</span>
+          <span>Chessley</span>
+        </a>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#bots">Bots</a>
+          <a href="#coach">AI Coach</a>
+          <a href="#deploy">Deploy</a>
+        </nav>
+        <div style="display:flex;gap:10px;">
+          <a class="btn btn-secondary" href="https://github.com/microRunner/chessley">GitHub</a>
+          <a class="btn btn-primary" href="https://chessley-570480688616.us-central1.run.app">Launch App</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <div class="eyebrow">♛ Stockfish 17.1 WASM + Gemini 4 Neon + GCP Firestore</div>
+          <h1>Unlimited <span class="highlight">AI Game Review</span> &amp; Rated Chess Bots</h1>
+          <p class="subtitle">
+            Play 11 calibrated bots (~450–2200 Elo), import your Chess.com or PGN games, catch missed discovered checks &amp; forks, debate any move with an AI Coach grounded in Stockfish, and drill your own blunders.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://chessley-570480688616.us-central1.run.app">Open Live App →</a>
+            <a class="btn btn-secondary" href="https://github.com/microRunner/chessley">View Source on GitHub</a>
+          </div>
+          <div class="screenshot-frame">
+            <img src="screenshots/game-review.png" alt="Chessley AI Game Review Screenshot" />
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="container">
+          <h2 class="section-title">Everything You Love About Premium Chess Review — Self-Hosted</h2>
+          <p class="section-sub">
+            Engine search runs 100% locally in your browser via Stockfish 17.1 WASM, while Gemini 4 Neon explains the ideas behind every turning point.
+          </p>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="icon-badge">⚔️</div>
+              <h3>3 Play Modes + Clocks</h3>
+              <p>Switch between <strong>Challenge</strong> (strict), <strong>Assisted</strong> (hints + takebacks), and <strong>Coach</strong> (live eval bar &amp; instant blunder alerts) with optional 5|0, 10|0, or 15|10 clocks.</p>
+            </div>
+            <div class="card">
+              <div class="icon-badge">🔍</div>
+              <h3>Tactical Motif Detector</h3>
+              <p>Deterministic board geometry catches <strong>Discovered Checks, Double Checks, Forks, Absolute Pins, Skewers, Hanging Pieces, Back-Rank Mates</strong>, and missed forced mates with color-coded arrows.</p>
+            </div>
+            <div class="card">
+              <div class="icon-badge">💬</div>
+              <h3>Debate Your AI Coach</h3>
+              <p>Disagree with a recommended sacrifice? Ask follow-up questions right on the move. Mention any alternative move (like <code>Bf1</code>) and Chessley runs Stockfish on it before answering.</p>
+            </div>
+            <div class="card">
+              <div class="icon-badge">🎯</div>
+              <h3>Train Your Own Mistakes</h3>
+              <p>Every blunder and missed tactic across your bot and imported games is automatically saved into a filterable puzzle queue with spaced-repetition mastery tracking.</p>
+            </div>
+            <div class="card">
+              <div class="icon-badge">🌐</div>
+              <h3>Chess.com &amp; PGN / FEN Import</h3>
+              <p>Pull your recent public Chess.com games by username, paste or upload any PGN for instant review, or drop in a FEN position to practice against any bot.</p>
+            </div>
+            <div class="card">
+              <div class="icon-badge">☁️</div>
+              <h3>Cloud Run + Firestore Sync</h3>
+              <p>Protected by a server-side passphrase gate with 14-day cookies, scaling to zero on GCP Cloud Run and syncing games, reviews, and drills via Firestore.</p>
+            </div>
+          </div>
+
+          <div class="badges-row">
+            <span class="move-pill"><span class="dot" style="background:#22d3ee;">!!</span> Brilliant</span>
+            <span class="move-pill"><span class="dot" style="background:#60a5fa;">!</span> Great</span>
+            <span class="move-pill"><span class="dot" style="background:#81b64c;">★</span> Best</span>
+            <span class="move-pill"><span class="dot" style="background:#c9a26b;">📖</span> Book</span>
+            <span class="move-pill"><span class="dot" style="background:#f7c631;">?!</span> Inaccuracy</span>
+            <span class="move-pill"><span class="dot" style="background:#f97316;">?</span> Mistake</span>
+            <span class="move-pill"><span class="dot" style="background:#fb7185;">✕</span> Miss</span>
+            <span class="move-pill"><span class="dot" style="background:#ef4444;">??</span> Blunder</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="bots" style="background: rgba(255,255,255,0.015); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+        <div class="container">
+          <h2 class="section-title">11 Calibrated Bots (~450 to ~2200 Elo)</h2>
+          <p class="section-sub">Each bot combines Stockfish strength tuning with its own opening preferences and playstyle—especially dense across the 950–1700 improvement band.</p>
+          <div class="bot-grid">
+            <div class="bot-card"><span class="bot-avatar">🐣</span><div><div class="bot-name">Milo <span class="bot-elo">~450</span></div><div class="bot-style">Casual &amp; Friendly</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🌻</span><div><div class="bot-name">Clara <span class="bot-elo">~700</span></div><div class="bot-style">Develops Quickly</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🦊</span><div><div class="bot-name">Vex <span class="bot-elo">~950</span></div><div class="bot-style">Early Queen Attacks</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🛡️</span><div><div class="bot-name">Sven <span class="bot-elo">~1100</span></div><div class="bot-style">Solid London Player</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">⚡</span><div><div class="bot-name">Maya <span class="bot-elo">~1250</span></div><div class="bot-style">Tactical Opportunist</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🔥</span><div><div class="bot-name">Mateo <span class="bot-elo">~1350</span></div><div class="bot-style">Gambit Brawler</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🎯</span><div><div class="bot-name">Priya <span class="bot-elo">~1450</span></div><div class="bot-style">Classical &amp; Disciplined</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🐺</span><div><div class="bot-name">Artem <span class="bot-elo">~1550</span></div><div class="bot-style">Sicilian Counterpuncher</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">👑</span><div><div class="bot-name">Elena <span class="bot-elo">~1700</span></div><div class="bot-style">Positional Squeeze</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🦅</span><div><div class="bot-name">Viktor <span class="bot-elo">~1950</span></div><div class="bot-style">Candidate Master</div></div></div>
+            <div class="bot-card"><span class="bot-avatar">🏛️</span><div><div class="bot-name">Athena <span class="bot-elo">~2200</span></div><div class="bot-style">Master Boss</div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="coach">
+        <div class="container">
+          <h2 class="section-title">Anti-Hallucination AI Coach</h2>
+          <p class="section-sub">
+            LLMs are great teachers when they never have to guess tactics. Chessley calculates every variation with Stockfish 17.1 first, extracts concrete tactical motifs deterministically, and passes verified facts to <strong>Gemini 4 Neon</strong> (or Carbon, Hydrogen, OpenAI, or Claude).
+          </p>
+          <div class="card">
+            <div style="font-size:0.8rem;font-weight:800;color:var(--green-bright);margin-bottom:8px;">EXAMPLE FOLLOW-UP CONVERSATION ON MOVE 23</div>
+            <p style="color:#fff;margin-bottom:10px;"><strong>You:</strong> "I don't want to play 23. Bxf7+ because the king will just take my bishop! Isn't saving my bishop with Be2 better?"</p>
+            <p style="margin:0;"><strong>Coach Chessley (gemini-4-neon):</strong> "Retreating with 23. Be2 lets Black take over immediately with 23... Nd5 24. Bd2 Nxc3 25. Bxc3 Rxc3, winning your c3 pawn and ripping open your queenside. Playing 23. Bxf7+ Kxf7 24. fxe4 Kg8 25. e5 cashes in the attacked bishop for two central pawns, opens the f-file for your rook, and exposes Black's king for practical counterplay."</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="deploy" style="padding-top: 16px;">
+        <div class="container">
+          <h2 class="section-title">Self-Host in 60 Seconds</h2>
+          <p class="section-sub">Run locally on Node 22 or deploy to Google Cloud Run with scale-to-zero hosting.</p>
+          <pre><code>git clone https://github.com/microRunner/chessley.git
+cd chessley &amp;&amp; npm install
+cp .env.example .env   # add GEMINI_API_KEY
+npm run copy:stockfish
+npm run dev</code></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;width:100%;gap:12px;">
+        <span>♛ Chessley — Open-source personal chess training studio (MIT License)</span>
+        <span>
+          <a href="https://github.com/microRunner/chessley" style="color:var(--green-bright);">GitHub Repository</a>
+          &nbsp;•&nbsp;
+          <a href="https://github.com/microRunner/chessley/blob/main/docs/ARCHITECTURE.md" style="color:var(--green-bright);">Architecture Docs</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

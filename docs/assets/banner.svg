@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#161512" />
+      <stop offset="55%" stop-color="#1e221b" />
+      <stop offset="100%" stop-color="#141310" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#81b64c" />
+      <stop offset="100%" stop-color="#b4e679" />
+    </linearGradient>
+    <pattern id="boardGrid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#81b64c" fill-opacity="0.06" />
+      <rect x="40" y="40" width="40" height="40" fill="#81b64c" fill-opacity="0.06" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="320" rx="24" fill="url(#bg)" />
+  <rect width="1200" height="320" rx="24" fill="url(#boardGrid)" />
+  <rect x="1" y="1" width="1198" height="318" rx="23" fill="none" stroke="#81b64c" stroke-opacity="0.28" stroke-width="2" />
+
+  <!-- Decorative glowing orb -->
+  <circle cx="980" cy="160" r="190" fill="#81b64c" fill-opacity="0.08" />
+
+  <!-- Right-side stylized mini chessboard + discovered check arrow -->
+  <g transform="translate(860, 48)">
+    <rect width="224" height="224" rx="14" fill="#1b1a16" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2" />
+    <g transform="translate(12, 12)">
+      <!-- 4x4 tactical board excerpt -->
+      <rect x="0" y="0" width="50" height="50" fill="#eeeed2" />
+      <rect x="50" y="0" width="50" height="50" fill="#769656" />
+      <rect x="100" y="0" width="50" height="50" fill="#eeeed2" />
+      <rect x="150" y="0" width="50" height="50" fill="#769656" />
+
+      <rect x="0" y="50" width="50" height="50" fill="#769656" />
+      <rect x="50" y="50" width="50" height="50" fill="#eeeed2" />
+      <rect x="100" y="50" width="50" height="50" fill="#769656" />
+      <rect x="150" y="50" width="50" height="50" fill="#eeeed2" />
+
+      <rect x="0" y="100" width="50" height="50" fill="#eeeed2" />
+      <rect x="50" y="100" width="50" height="50" fill="#baca2b" />
+      <rect x="100" y="100" width="50" height="50" fill="#eeeed2" />
+      <rect x="150" y="100" width="50" height="50" fill="#769656" />
+
+      <rect x="0" y="150" width="50" height="50" fill="#769656" />
+      <rect x="50" y="150" width="50" height="50" fill="#eeeed2" />
+      <rect x="100" y="150" width="50" height="50" fill="#769656" />
+      <rect x="150" y="150" width="50" height="50" fill="#eeeed2" />
+
+      <!-- Tactical arrow -->
+      <line x1="75" y1="125" x2="165" y2="35" stroke="#81b64c" stroke-width="10" stroke-linecap="round" />
+      <polygon points="178,22 152,27 173,48" fill="#81b64c" />
+
+      <!-- Brilliant !! badge -->
+      <circle cx="186" cy="14" r="16" fill="#22d3ee" stroke="#161512" stroke-width="3" />
+      <text x="186" y="19" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="900" fill="#161512">!!</text>
+    </g>
+  </g>
+
+  <!-- Crown logo mark -->
+  <g transform="translate(76, 72)">
+    <rect width="68" height="68" rx="18" fill="url(#accent)" />
+    <path d="M18 48h32v5H18zm3-7h26l-3-16 8-7-5-9-8 5-5-9-5 9-8-5-5 9 8 7z" fill="#141310" />
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="164" y="114" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="54" font-weight="900" fill="#ffffff" letter-spacing="-1">Chessley</text>
+  <text x="166" y="146" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="19" font-weight="600" fill="#a3d96c">Personal Rated Bots &amp; Stockfish-Grounded AI Game Review</text>
+
+  <text x="76" y="198" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="18" fill="#d4d4d8">
+    Play 11 calibrated bots (~450–2200 Elo), import Chess.com games, catch missed
+  </text>
+  <text x="76" y="224" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="18" fill="#d4d4d8">
+    discovered checks &amp; forks, and debate every move with Gemini 4 Neon.
+  </text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(76, 250)" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700">
+    <rect x="0" y="0" width="174" height="32" rx="16" fill="#81b64c" fill-opacity="0.18" stroke="#81b64c" stroke-opacity="0.45" />
+    <text x="87" y="21" text-anchor="middle" fill="#c7ed9e">Stockfish 17.1 WASM</text>
+
+    <rect x="188" y="0" width="146" height="32" rx="16" fill="#22d3ee" fill-opacity="0.15" stroke="#22d3ee" stroke-opacity="0.4" />
+    <text x="261" y="21" text-anchor="middle" fill="#67e8f9">Gemini 4 Neon</text>
+
+    <rect x="348" y="0" width="166" height="32" rx="16" fill="#f59e0b" fill-opacity="0.15" stroke="#f59e0b" stroke-opacity="0.4" />
+    <text x="431" y="21" text-anchor="middle" fill="#fcd34d">Interactive AI Chat</text>
+
+    <rect x="528" y="0" width="186" height="32" rx="16" fill="#a855f7" fill-opacity="0.15" stroke="#a855f7" stroke-opacity="0.4" />
+    <text x="621" y="21" text-anchor="middle" fill="#d8b4fe">Cloud Run + Firestore</text>
+  </g>
+</svg>
