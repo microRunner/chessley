@@ -80,7 +80,12 @@
 
 ---
 
-### 5. Import From Anywhere + Cloud Sync
+### 5. Play with a Friend (Online Room & Pass-and-Play)
+- **Online Live Rooms (2 Devices):** Create a room to get a 6-character code and shareable invite URL (`/?room=CODE`), backed by **GCP Firestore** so both players stay synced across devices.
+- **Pass & Play (Same Device):** Side-by-side play with optional auto-flip board and chess clocks.
+- **Both-Sides AI Game Review:** Friend matches automatically review **both players' key moments** (while Bot / Chess.com / PGN reviews focus strictly on your moves).
+
+### 6. Import From Anywhere + Cloud Sync
 - **Chess.com Username Import:** Enter any Chess.com username to browse monthly archives and launch Game Review in one click.
 - **PGN & FEN Support:** Paste PGN, upload `.pgn` files, or paste any FEN position to practice against a bot.
 - **Dual-Layer Persistence:** Syncs games, analyses, cached Coach explanations, Mistake Drills, and bot stats to **GCP Firestore** across devices (with **IndexedDB** local caching + JSON backup/restore).

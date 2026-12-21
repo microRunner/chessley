@@ -7,7 +7,9 @@ import type {
   CoachExplainRequest,
   CoachExplainResponse,
   CoachWhatIfRequest,
+  FriendRoom,
   ServerConfigStatus,
+  Side,
 } from '../../shared/types';
 
 export function resolveActiveModel(settings: AppSettings): string {
@@ -133,5 +135,59 @@ export const api = {
       { credentials: 'include' }
     );
     return handleJson(res);
+  },
+
+  async createRoom(params: {
+    hostName: string;
+    hostSide: Side;
+    timeControl?: string;
+  }): Promise<{ room: FriendRoom; side: Side }> {
+    const res = await fetch('/api/rooms', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    return handleJson<{ room: FriendRoom; side: Side }>(res);
+  },
+
+  async joinRoom(code: string, guestName: string): Promise<{ room: FriendRoom; side: Side }> {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/join`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guestName }),
+    });
+    return handleJson<{ room: FriendRoom; side: Side }>(res);
+  },
+
+  async getRoom(code: string): Promise<FriendRoom> {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}`, {
+      credentials: 'include',
+    });
+    return handleJson<FriendRoom>(res);
+  },
+
+  async makeRoomMove(
+    code: string,
+    params: { side: Side; from: string; to: string; promotion?: string }
+  ): Promise<FriendRoom> {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/move`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    return handleJson<FriendRoom>(res);
+  },
+
+  async resignRoom(code: string, side: Side): Promise<FriendRoom> {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/resign`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ side }),
+    });
+    return handleJson<FriendRoom>(res);
   },
 };

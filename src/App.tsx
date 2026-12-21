@@ -7,6 +7,7 @@ import {
   Settings,
   Swords,
   Target,
+  Users,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -20,16 +21,23 @@ import { api } from './utils/api';
 import { setSoundEnabled } from './utils/sound';
 import { PassphraseGate } from './components/PassphraseGate';
 import { PlayBotsPage } from './pages/PlayBotsPage';
+import { PlayFriendPage } from './pages/PlayFriendPage';
 import { ImportPage } from './pages/ImportPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { TrainMistakesPage } from './pages/TrainMistakesPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 
-type NavTab = 'play' | 'import' | 'review' | 'train' | 'history' | 'settings';
+type NavTab = 'play' | 'friend' | 'import' | 'review' | 'train' | 'history' | 'settings';
 
 export function App() {
-  const [tab, setTab] = useState<NavTab>('play');
+  const initialRoomParam =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('room')
+      : null;
+
+  const [tab, setTab] = useState<NavTab>(initialRoomParam ? 'friend' : 'play');
+  const [initialRoomCode, setInitialRoomCode] = useState<string | null>(initialRoomParam);
   const [serverStatus, setServerStatus] = useState<ServerConfigStatus | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -114,6 +122,7 @@ export function App() {
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'play', label: 'Play Bots', icon: <Swords className="w-4 h-4" /> },
+    { id: 'friend', label: 'Play Friend', icon: <Users className="w-4 h-4" /> },
     { id: 'import', label: 'Import', icon: <Download className="w-4 h-4" /> },
     { id: 'review', label: 'Game Review', icon: <Brain className="w-4 h-4" /> },
     {
@@ -187,6 +196,15 @@ export function App() {
             onReviewGame={(g) => openGameReview(g)}
             initialFen={playFen}
             onClearInitialFen={() => setPlayFen(null)}
+          />
+        )}
+
+        {tab === 'friend' && (
+          <PlayFriendPage
+            settings={settings}
+            initialRoomCode={initialRoomCode}
+            onClearInitialRoomCode={() => setInitialRoomCode(null)}
+            onReviewGame={(g) => openGameReview(g)}
           />
         )}
 

@@ -116,7 +116,7 @@ export interface GameAnalysis {
   moves: AnalyzedMove[];
 }
 
-export type GameSource = 'bot' | 'chesscom' | 'pgn' | 'fen';
+export type GameSource = 'bot' | 'chesscom' | 'pgn' | 'fen' | 'friend';
 
 export interface GameRecord {
   id: string;
@@ -127,6 +127,8 @@ export interface GameRecord {
   whiteElo?: number;
   blackElo?: number;
   userSide: Side;
+  /** When true (e.g. Friend games), AI Review & Key Moments cover both White and Black */
+  reviewBothSides?: boolean;
   result: '1-0' | '0-1' | '1/2-1/2' | '*';
   termination?: string;
   timeControl?: string;
@@ -136,6 +138,25 @@ export interface GameRecord {
   openingName?: string;
   whiteAccuracy?: number;
   blackAccuracy?: number;
+}
+
+export interface FriendRoom {
+  code: string;
+  whiteName: string;
+  blackName: string;
+  whiteJoined: boolean;
+  blackJoined: boolean;
+  fen: string;
+  pgn: string;
+  sanHistory: string[];
+  lastMove: { from: string; to: string } | null;
+  status: 'waiting' | 'active' | 'finished';
+  result: '1-0' | '0-1' | '1/2-1/2' | '*';
+  termination?: string;
+  timeControl: string;
+  version: number;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface CoachComment {

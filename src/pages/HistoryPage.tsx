@@ -40,7 +40,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {(['all', 'bot', 'chesscom', 'pgn'] as const).map((src) => (
+          {(['all', 'bot', 'friend', 'chesscom', 'pgn'] as const).map((src) => (
             <button
               key={src}
               onClick={() => setSourceFilter(src)}

@@ -143,9 +143,10 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       an: GameAnalysis,
       existingComments: Record<number, CoachComment>
     ) => {
+      const reviewBoth = Boolean(g.reviewBothSides || g.source === 'friend');
       const keyMoves = an.moves
-        .filter((m) => m.side === g.userSide && m.isKeyMoment && !existingComments[m.ply])
-        // Prioritize your biggest blunders, missed tactics, and brilliant moves first
+        .filter((m) => (reviewBoth || m.side === g.userSide) && m.isKeyMoment && !existingComments[m.ply])
+        // Prioritize biggest blunders, missed tactics, and brilliant moves first
         .sort((a, b) => {
           const score = (m: AnalyzedMove) =>
             (m.classification === 'blunder' || m.classification === 'miss' ? 5 : 0) +
@@ -282,12 +283,14 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
     return analysis.moves[currentPly - 1] || null;
   }, [analysis, currentPly]);
 
+  const reviewBothSides = Boolean(game?.reviewBothSides || game?.source === 'friend');
+
   const keyMomentPlies = useMemo(() => {
     if (!analysis || !game) return [];
     return analysis.moves
-      .filter((m) => m.side === game.userSide && m.isKeyMoment)
+      .filter((m) => (reviewBothSides || m.side === game.userSide) && m.isKeyMoment)
       .map((m) => m.ply);
-  }, [analysis, game]);
+  }, [analysis, game, reviewBothSides]);
 
   const goToPly = useCallback(
     (ply: number) => {
@@ -841,6 +844,11 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
               <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-zinc-300">
                 {game.result}
               </span>
+              {reviewBothSides && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#81b64c]/20 border border-[#81b64c]/40 text-[#a3d96c]">
+                  Friend Match • Reviewing Both Sides
+                </span>
+              )}
             </h2>
             <p className="text-xs text-zinc-400">
               {analysis
@@ -1003,7 +1011,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                 }`}
               >
                 <FastForward className="w-3.5 h-3.5" />
-                Your Key Moments ({keyMomentPlies.length})
+                {reviewBothSides ? 'All Key Moments' : 'Your Key Moments'} ({keyMomentPlies.length})
               </button>
             </div>
           )}
@@ -1254,7 +1262,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                             <Compass className="w-3.5 h-3.5" /> Show Refutation
                           </button>
                         )}
-                      {currentMove.side === game.userSide &&
+                      {(reviewBothSides || currentMove.side === game.userSide) &&
                         (currentMove.classification === 'blunder' ||
                           currentMove.classification === 'mistake' ||
                           currentMove.classification === 'miss' ||

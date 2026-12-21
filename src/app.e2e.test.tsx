@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Chess } from 'chess.js';
 import { PlayBotsPage } from './pages/PlayBotsPage';
+import { PlayFriendPage } from './pages/PlayFriendPage';
 import { BoardWithBadge } from './components/BoardWithBadge';
 import { ImportPage } from './pages/ImportPage';
 import { TrainMistakesPage } from './pages/TrainMistakesPage';
@@ -182,5 +183,12 @@ describe('BoardWithBadge & Full UI Smoke Tests', () => {
     );
     expect(r4.getByText(/gemini-4-neon/i)).toBeTruthy();
     r4.unmount();
+
+    const r5 = render(
+      <PlayFriendPage settings={DEFAULT_SETTINGS} onReviewGame={vi.fn()} />
+    );
+    expect(r5.getByText(/Play with a Friend/i)).toBeTruthy();
+    expect(r5.getByText(/Create a Room/i)).toBeTruthy();
+    r5.unmount();
   });
 });

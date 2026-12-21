@@ -21,6 +21,7 @@ import {
 } from './coach.js';
 import { handleChessComArchives, handleChessComGames } from './chesscom.js';
 import { cloudStore, getFirestoreDatabaseId, isCloudSyncEnabled } from './store.js';
+import { roomStore } from './rooms.js';
 import type {
   AppSettings,
   BotStats,
@@ -289,6 +290,79 @@ app.post('/api/data/sync-import', requireAuth, requireCloudSync, async (req, res
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to sync local data to cloud.' });
+  }
+});
+
+// Protected Play-with-a-Friend Live Room endpoints
+app.post('/api/rooms', requireAuth, async (req, res) => {
+  try {
+    const { hostName, hostSide, timeControl } = req.body as {
+      hostName?: string;
+      hostSide?: 'w' | 'b';
+      timeControl?: string;
+    };
+    const result = await roomStore.createRoom({
+      hostName: hostName || 'Player 1',
+      hostSide: hostSide === 'b' ? 'b' : 'w',
+      timeControl,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create room.' });
+  }
+});
+
+app.get('/api/rooms/:code', requireAuth, async (req, res) => {
+  try {
+    const room = await roomStore.getRoom(String(req.params.code));
+    if (!room) {
+      res.status(404).json({ error: 'Room not found.' });
+      return;
+    }
+    res.json(room);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to fetch room.' });
+  }
+});
+
+app.post('/api/rooms/:code/join', requireAuth, async (req, res) => {
+  try {
+    const guestName = typeof req.body?.guestName === 'string' ? req.body.guestName : 'Friend';
+    const result = await roomStore.joinRoom(String(req.params.code), guestName);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to join room.' });
+  }
+});
+
+app.post('/api/rooms/:code/move', requireAuth, async (req, res) => {
+  try {
+    const { side, from, to, promotion } = req.body as {
+      side: 'w' | 'b';
+      from: string;
+      to: string;
+      promotion?: string;
+    };
+    const room = await roomStore.makeMove({
+      code: String(req.params.code),
+      side,
+      from,
+      to,
+      promotion,
+    });
+    res.json(room);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Move failed.' });
+  }
+});
+
+app.post('/api/rooms/:code/resign', requireAuth, async (req, res) => {
+  try {
+    const side = req.body?.side === 'b' ? 'b' : 'w';
+    const room = await roomStore.resign(String(req.params.code), side);
+    res.json(room);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Resign failed.' });
   }
 });
 
