@@ -42,17 +42,6 @@ export function App() {
   const [reviewInitialPly, setReviewInitialPly] = useState<number | null>(null);
   const [playFen, setPlayFen] = useState<string | null>(null);
 
-  const loadServerStatus = useCallback(async () => {
-    try {
-      const status = await api.getAuthStatus();
-      setServerStatus(status);
-    } catch {
-      setServerStatus(null);
-    } finally {
-      setAuthChecked(true);
-    }
-  }, []);
-
   const refreshLocalData = useCallback(async () => {
     const [s, g, d, b] = await Promise.all([
       storage.getSettings(),
@@ -66,6 +55,23 @@ export function App() {
     setDrills(d);
     setBotStats(b);
   }, []);
+
+  const loadServerStatus = useCallback(async () => {
+    try {
+      const status = await api.getAuthStatus();
+      setServerStatus(status);
+      const syncActive = Boolean(status.cloudSync?.enabled && status.authenticated);
+      storage.setCloudSyncEnabled(syncActive);
+      if (status.authenticated) {
+        await refreshLocalData();
+      }
+    } catch {
+      setServerStatus(null);
+      storage.setCloudSyncEnabled(false);
+    } finally {
+      setAuthChecked(true);
+    }
+  }, [refreshLocalData]);
 
   useEffect(() => {
     loadServerStatus();

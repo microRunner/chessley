@@ -20,11 +20,18 @@ import {
   getConfiguredProviders,
 } from './coach.js';
 import { handleChessComArchives, handleChessComGames } from './chesscom.js';
+import { cloudStore, getFirestoreDatabaseId, isCloudSyncEnabled } from './store.js';
 import type {
+  AppSettings,
+  BotStats,
   CoachBatchRequest,
   CoachChatRequest,
+  CoachComment,
   CoachExplainRequest,
   CoachWhatIfRequest,
+  GameAnalysis,
+  GameRecord,
+  MistakeDrill,
   ServerConfigStatus,
 } from '../shared/types.js';
 
@@ -50,6 +57,10 @@ app.get('/api/auth/status', (req, res) => {
     authenticated: isRequestAuthenticated(req),
     providersConfigured: getConfiguredProviders(),
     defaultModels: DEFAULT_MODELS,
+    cloudSync: {
+      enabled: isCloudSyncEnabled(),
+      databaseId: getFirestoreDatabaseId(),
+    },
   };
   res.json(status);
 });
@@ -105,6 +116,181 @@ app.post('/api/coach/chat', requireAuth, async (req, res) => {
 // Protected Chess.com proxy endpoints
 app.get('/api/chesscom/archives/:username', requireAuth, handleChessComArchives);
 app.get('/api/chesscom/games/:username/:year/:month', requireAuth, handleChessComGames);
+
+// Protected Firestore Cloud Persistence endpoints (active when FIRESTORE_DATABASE_ID is set)
+const requireCloudSync: express.RequestHandler = (_req, res, next) => {
+  if (!isCloudSyncEnabled()) {
+    res.status(503).json({ error: 'Cloud database sync is not configured.' });
+    return;
+  }
+  next();
+};
+
+app.get('/api/data/games', requireAuth, requireCloudSync, async (_req, res) => {
+  try {
+    res.json(await cloudStore.listGames());
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list games.' });
+  }
+});
+
+app.get('/api/data/games/:id', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const game = await cloudStore.getGame(String(req.params.id));
+    if (!game) {
+      res.status(404).json({ error: 'Game not found.' });
+      return;
+    }
+    res.json(game);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load game.' });
+  }
+});
+
+app.put('/api/data/games/:id', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const game = req.body as GameRecord;
+    await cloudStore.saveGame({ ...game, id: String(req.params.id) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save game.' });
+  }
+});
+
+app.delete('/api/data/games/:id', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    await cloudStore.deleteGame(String(req.params.id));
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete game.' });
+  }
+});
+
+app.get('/api/data/analyses/:gameId', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const analysis = await cloudStore.getAnalysis(String(req.params.gameId));
+    if (!analysis) {
+      res.status(404).json({ error: 'Analysis not found.' });
+      return;
+    }
+    res.json(analysis);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load analysis.' });
+  }
+});
+
+app.put('/api/data/analyses/:gameId', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const analysis = req.body as GameAnalysis;
+    await cloudStore.saveAnalysis({ ...analysis, gameId: String(req.params.gameId) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save analysis.' });
+  }
+});
+
+app.get('/api/data/coach/:gameId', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    res.json(await cloudStore.getCoachCommentsForGame(String(req.params.gameId)));
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load coach comments.' });
+  }
+});
+
+app.put('/api/data/coach/:gameId/:ply', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const comment = req.body as CoachComment;
+    await cloudStore.saveCoachComment({
+      ...comment,
+      gameId: String(req.params.gameId),
+      ply: Number(req.params.ply),
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save coach comment.' });
+  }
+});
+
+app.get('/api/data/drills', requireAuth, requireCloudSync, async (_req, res) => {
+  try {
+    res.json(await cloudStore.listDrills());
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list drills.' });
+  }
+});
+
+app.post('/api/data/drills/batch', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const drills = (req.body?.drills || []) as MistakeDrill[];
+    await cloudStore.saveDrillsBatch(drills);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save drills.' });
+  }
+});
+
+app.put('/api/data/drills/:id', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const drill = req.body as MistakeDrill;
+    await cloudStore.saveDrill({ ...drill, id: String(req.params.id) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to update drill.' });
+  }
+});
+
+app.delete('/api/data/drills/:id', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    await cloudStore.deleteDrill(String(req.params.id));
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete drill.' });
+  }
+});
+
+app.get('/api/data/bot-stats', requireAuth, requireCloudSync, async (_req, res) => {
+  try {
+    res.json(await cloudStore.listBotStats());
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load bot stats.' });
+  }
+});
+
+app.put('/api/data/bot-stats/:botId', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const stats = req.body as BotStats;
+    await cloudStore.saveBotStats({ ...stats, botId: String(req.params.botId) });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save bot stats.' });
+  }
+});
+
+app.get('/api/data/settings', requireAuth, requireCloudSync, async (_req, res) => {
+  try {
+    res.json((await cloudStore.getSettings()) || {});
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load settings.' });
+  }
+});
+
+app.put('/api/data/settings', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    await cloudStore.saveSettings(req.body as Partial<AppSettings>);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save settings.' });
+  }
+});
+
+app.post('/api/data/sync-import', requireAuth, requireCloudSync, async (req, res) => {
+  try {
+    const result = await cloudStore.syncBulkImport(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to sync local data to cloud.' });
+  }
+});
 
 // Serve built static frontend in production
 const clientDistDir = path.resolve(__dirname, '../client');

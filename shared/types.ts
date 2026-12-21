@@ -307,4 +307,8 @@ export interface ServerConfigStatus {
     openai: string;
     anthropic: string;
   };
+  cloudSync: {
+    enabled: boolean;
+    databaseId: string | null;
+  };
 }

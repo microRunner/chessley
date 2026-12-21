@@ -166,9 +166,13 @@ describe('BoardWithBadge & Full UI Smoke Tests', () => {
           authenticated: true,
           providersConfigured: { gemini: true, openai: false, anthropic: false },
           defaultModels: {
-            gemini: 'gemini-4-hydrogen',
+            gemini: 'gemini-4-neon',
             openai: 'gpt-4o-mini',
             anthropic: 'claude-3-5-sonnet-latest',
+          },
+          cloudSync: {
+            enabled: true,
+            databaseId: 'calculatordb',
           },
         }}
         onSaveSettings={vi.fn()}

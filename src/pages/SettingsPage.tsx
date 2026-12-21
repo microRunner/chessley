@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, KeyRound, LogOut, Settings, Upload, Volume2, VolumeX } from 'lucide-react';
+import { Cloud, Download, KeyRound, LogOut, Settings, Upload, Volume2, VolumeX } from 'lucide-react';
 import type {
   AnalysisDepthPreset,
   AppSettings,
@@ -27,6 +27,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onLogout,
 }) => {
   const [backupStatus, setBackupStatus] = useState('');
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const handlePushToCloud = async () => {
+    setSyncingCloud(true);
+    setBackupStatus('');
+    try {
+      const res = await storage.pushLocalDataToCloud();
+      setBackupStatus(
+        `Synced ${res.gamesSynced} games and ${res.drillsSynced} drills to Firestore!`
+      );
+      onDataImported();
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Cloud sync failed.');
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
 
   const update = (patch: Partial<AppSettings>) => {
     onSaveSettings({ ...settings, ...patch });
@@ -255,17 +272,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </section>
 
-      {/* Data Backup & Security */}
+      {/* Data Backup, Cloud Sync & Security */}
       <section className="rounded-2xl border border-white/10 bg-[#1e1d19] p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h3 className="text-sm font-bold text-white">Local Data Backup</h3>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-bold text-white">Cloud Sync &amp; Data Backup</h3>
+            {serverStatus?.cloudSync?.enabled ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#81b64c]/15 border border-[#81b64c]/40 text-[#a3d96c] flex items-center gap-1">
+                <Cloud className="w-3 h-3" /> Firestore ({serverStatus.cloudSync.databaseId})
+              </span>
+            ) : (
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-400">
+                Browser-only (IndexedDB)
+              </span>
+            )}
+          </div>
           <p className="text-xs text-zinc-400">
-            Export or restore your saved games, AI Coach comments, and Mistake Drills as JSON.
+            {serverStatus?.cloudSync?.enabled
+              ? 'Games, Stockfish reviews, AI Coach comments, and Mistake Drills sync automatically to GCP Firestore.'
+              : 'Export or restore your saved games, AI Coach comments, and Mistake Drills as JSON.'}
           </p>
           {backupStatus && <p className="text-xs text-[#a3d96c] font-semibold">{backupStatus}</p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {serverStatus?.cloudSync?.enabled && (
+            <button
+              onClick={handlePushToCloud}
+              disabled={syncingCloud}
+              className="flex items-center gap-1.5 rounded-xl bg-[#81b64c]/20 hover:bg-[#81b64c]/30 disabled:opacity-50 text-[#a3d96c] font-semibold text-xs px-3.5 py-2 transition"
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              {syncingCloud ? 'Syncing...' : 'Sync Local to Cloud'}
+            </button>
+          )}
           <button
             onClick={handleExport}
             className="flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs px-3.5 py-2 transition"

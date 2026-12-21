@@ -33,6 +33,23 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerSkillBand: 'Intermediate (1000-1600 Elo)',
 };
 
+let cloudEnabled = false;
+
+async function cloudFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
+  if (!cloudEnabled) return null;
+  try {
+    const res = await fetch(path, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      ...init,
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -103,19 +120,45 @@ async function txDelete(storeName: string, key: string): Promise<void> {
 }
 
 /**
- * Clean storage adapter backed by browser IndexedDB in v1.
- * Designed so swapping in GCP Firestore in v2 only requires implementing these async methods.
+ * Dual-layer storage adapter:
+ * - When Firestore cloud sync is active on the server, reads & writes sync with GCP Firestore
+ *   while keeping IndexedDB updated as a fast local cache/fallback.
+ * - Locally without Firestore configured, runs 100% on browser IndexedDB.
  */
 export const storage = {
+  setCloudSyncEnabled(enabled: boolean) {
+    cloudEnabled = enabled;
+  },
+
   async saveGame(game: GameRecord): Promise<void> {
     await txPut(STORES.games, game);
+    await cloudFetch(`/api/data/games/${encodeURIComponent(game.id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(game),
+    });
   },
 
   async getGame(id: string): Promise<GameRecord | undefined> {
+    if (cloudEnabled) {
+      const remote = await cloudFetch<GameRecord>(`/api/data/games/${encodeURIComponent(id)}`);
+      if (remote) {
+        await txPut(STORES.games, remote);
+        return remote;
+      }
+    }
     return txGet<GameRecord>(STORES.games, id);
   },
 
   async listGames(): Promise<GameRecord[]> {
+    if (cloudEnabled) {
+      const remote = await cloudFetch<GameRecord[]>('/api/data/games');
+      if (Array.isArray(remote)) {
+        for (const g of remote) {
+          await txPut(STORES.games, g);
+        }
+        return remote.sort((a, b) => b.createdAt - a.createdAt);
+      }
+    }
     const all = await txGetAll<GameRecord>(STORES.games);
     return all.sort((a, b) => b.createdAt - a.createdAt);
   },
@@ -123,22 +166,36 @@ export const storage = {
   async deleteGame(id: string): Promise<void> {
     await txDelete(STORES.games, id);
     await txDelete(STORES.analyses, id);
+    await cloudFetch(`/api/data/games/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   async saveAnalysis(analysis: GameAnalysis): Promise<void> {
     await txPut(STORES.analyses, analysis);
-    const existing = await this.getGame(analysis.gameId);
+    const existing = await txGet<GameRecord>(STORES.games, analysis.gameId);
     if (existing) {
-      await this.saveGame({
+      await txPut(STORES.games, {
         ...existing,
         openingName: analysis.openingName,
         whiteAccuracy: analysis.whiteAccuracy,
         blackAccuracy: analysis.blackAccuracy,
       });
     }
+    await cloudFetch(`/api/data/analyses/${encodeURIComponent(analysis.gameId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(analysis),
+    });
   },
 
   async getAnalysis(gameId: string): Promise<GameAnalysis | undefined> {
+    if (cloudEnabled) {
+      const remote = await cloudFetch<GameAnalysis>(
+        `/api/data/analyses/${encodeURIComponent(gameId)}`
+      );
+      if (remote) {
+        await txPut(STORES.analyses, remote);
+        return remote;
+      }
+    }
     return txGet<GameAnalysis>(STORES.analyses, gameId);
   },
 
@@ -147,9 +204,27 @@ export const storage = {
       ...comment,
       key: `${comment.gameId}:${comment.ply}`,
     });
+    await cloudFetch(
+      `/api/data/coach/${encodeURIComponent(comment.gameId)}/${comment.ply}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(comment),
+      }
+    );
   },
 
   async getCoachCommentsForGame(gameId: string): Promise<Record<number, CoachComment>> {
+    if (cloudEnabled) {
+      const remote = await cloudFetch<Record<number, CoachComment>>(
+        `/api/data/coach/${encodeURIComponent(gameId)}`
+      );
+      if (remote) {
+        for (const c of Object.values(remote)) {
+          await txPut(STORES.coach, { ...c, key: `${c.gameId}:${c.ply}` });
+        }
+        return remote;
+      }
+    }
     const all = await txGetAll<CoachComment & { key: string }>(STORES.coach);
     const map: Record<number, CoachComment> = {};
     for (const item of all) {
@@ -175,19 +250,37 @@ export const storage = {
         await txPut(STORES.drills, d);
       }
     }
+    if (drills.length > 0) {
+      await cloudFetch('/api/data/drills/batch', {
+        method: 'POST',
+        body: JSON.stringify({ drills }),
+      });
+    }
   },
 
   async updateDrill(drill: MistakeDrill): Promise<void> {
     await txPut(STORES.drills, drill);
+    await cloudFetch(`/api/data/drills/${encodeURIComponent(drill.id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(drill),
+    });
   },
 
   async listDrills(): Promise<MistakeDrill[]> {
+    if (cloudEnabled) {
+      const remote = await cloudFetch<MistakeDrill[]>('/api/data/drills');
+      if (Array.isArray(remote)) {
+        for (const d of remote) await txPut(STORES.drills, d);
+        return remote.sort((a, b) => b.createdAt - a.createdAt);
+      }
+    }
     const all = await txGetAll<MistakeDrill>(STORES.drills);
     return all.sort((a, b) => b.createdAt - a.createdAt);
   },
 
   async deleteDrill(id: string): Promise<void> {
     await txDelete(STORES.drills, id);
+    await cloudFetch(`/api/data/drills/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   async recordBotResult(botId: string, outcome: 'win' | 'draw' | 'loss'): Promise<BotStats> {
@@ -203,10 +296,21 @@ export const storage = {
     else existing.losses++;
     existing.lastPlayedAt = Date.now();
     await txPut(STORES.botStats, existing);
+    await cloudFetch(`/api/data/bot-stats/${encodeURIComponent(botId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(existing),
+    });
     return existing;
   },
 
   async listBotStats(): Promise<Record<string, BotStats>> {
+    if (cloudEnabled) {
+      const remote = await cloudFetch<Record<string, BotStats>>('/api/data/bot-stats');
+      if (remote) {
+        for (const s of Object.values(remote)) await txPut(STORES.botStats, s);
+        return remote;
+      }
+    }
     const all = await txGetAll<BotStats>(STORES.botStats);
     const out: Record<string, BotStats> = {};
     for (const s of all) out[s.botId] = s;
@@ -218,8 +322,17 @@ export const storage = {
       STORES.meta,
       'settings'
     );
-    const merged: AppSettings = { ...DEFAULT_SETTINGS, ...(row?.value || {}) };
-    // One-time migration from old hydrogen default to gemini-4-neon
+    let merged: AppSettings = { ...DEFAULT_SETTINGS, ...(row?.value || {}) };
+    if (cloudEnabled) {
+      const remote = await cloudFetch<Partial<AppSettings>>('/api/data/settings');
+      if (remote && Object.keys(remote).length > 0) {
+        merged = {
+          ...merged,
+          ...remote,
+          clientApiKeyOverride: merged.clientApiKeyOverride,
+        };
+      }
+    }
     if (row?.value && !row.value.migratedToNeon && merged.geminiModel === 'gemini-4-hydrogen') {
       merged.geminiModel = 'gemini-4-neon';
       await txPut(STORES.meta, {
@@ -235,15 +348,40 @@ export const storage = {
       key: 'settings',
       value: { ...settings, migratedToNeon: true },
     });
+    await cloudFetch('/api/data/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ ...settings, clientApiKeyOverride: '' }),
+    });
   },
 
-  async exportBackupJson(): Promise<string> {
-    const [games, analyses, coach, drills, botStats, settings] = await Promise.all([
+  async pushLocalDataToCloud(): Promise<{ gamesSynced: number; drillsSynced: number }> {
+    const [games, analyses, coach, drills, botStats] = await Promise.all([
       txGetAll<GameRecord>(STORES.games),
       txGetAll<GameAnalysis>(STORES.analyses),
       txGetAll<CoachComment & { key: string }>(STORES.coach),
       txGetAll<MistakeDrill>(STORES.drills),
       txGetAll<BotStats>(STORES.botStats),
+    ]);
+    const res = await fetch('/api/data/sync-import', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ games, analyses, coach, drills, botStats }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(err.error || 'Cloud sync failed.');
+    }
+    return (await res.json()) as { gamesSynced: number; drillsSynced: number };
+  },
+
+  async exportBackupJson(): Promise<string> {
+    const [games, analyses, coach, drills, botStats, settings] = await Promise.all([
+      this.listGames(),
+      txGetAll<GameAnalysis>(STORES.analyses),
+      txGetAll<CoachComment & { key: string }>(STORES.coach),
+      this.listDrills(),
+      this.listBotStats(),
       this.getSettings(),
     ]);
     return JSON.stringify(
@@ -288,6 +426,18 @@ export const storage = {
     }
     for (const b of data.botStats || []) {
       await txPut(STORES.botStats, b);
+    }
+    if (cloudEnabled) {
+      await cloudFetch('/api/data/sync-import', {
+        method: 'POST',
+        body: JSON.stringify({
+          games: data.games || [],
+          analyses: data.analyses || [],
+          coach: data.coach || [],
+          drills: data.drills || [],
+          botStats: data.botStats || [],
+        }),
+      });
     }
     return { gamesImported, drillsImported };
   },
