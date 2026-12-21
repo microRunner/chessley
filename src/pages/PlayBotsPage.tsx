@@ -98,6 +98,7 @@ export const PlayBotsPage: React.FC<PlayBotsPageProps> = ({
   const [orientation, setOrientation] = useState<'white' | 'black'>('white');
   const [startFen, setStartFen] = useState<string | undefined>(undefined);
   const chessRef = useRef<Chess>(new Chess());
+  const liveMoveListRef = useRef<HTMLDivElement | null>(null);
   const [fen, setFen] = useState(chessRef.current.fen());
   const [sanHistory, setSanHistory] = useState<string[]>([]);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
@@ -130,6 +131,18 @@ export const PlayBotsPage: React.FC<PlayBotsPageProps> = ({
       bots: BOT_ROSTER.filter((b) => b.tier === tier),
     }));
   }, []);
+
+  // Auto-scroll live game move list to newest move
+  useEffect(() => {
+    const el = liveMoveListRef.current;
+    if (el) {
+      if (typeof el.scrollTo === 'function') {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      } else {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, [sanHistory.length]);
 
   // Clock ticker
   useEffect(() => {
@@ -737,7 +750,7 @@ export const PlayBotsPage: React.FC<PlayBotsPageProps> = ({
           {playMode === 'coach' && (
             <EvalBar cp={liveEval.cp} mate={liveEval.mate} orientation={orientation} />
           )}
-          <div className="flex-1 max-w-[600px]">
+          <div className="flex-1 max-w-[min(580px,64vh)]">
             <BoardWithBadge
               fen={fen}
               orientation={orientation}
@@ -902,22 +915,47 @@ export const PlayBotsPage: React.FC<PlayBotsPageProps> = ({
           <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
             Moves ({sanHistory.length} ply)
           </div>
-          <div className="max-h-64 overflow-y-auto pr-1 space-y-1 text-sm font-mono">
+          <div
+            ref={liveMoveListRef}
+            className="max-h-64 overflow-y-auto pr-1 space-y-1 text-sm font-mono"
+          >
             {movePairs.length === 0 ? (
               <p className="text-xs text-zinc-500 font-sans py-4 text-center">
                 Make your first move on the board!
               </p>
             ) : (
-              movePairs.map((pair) => (
-                <div
-                  key={pair.num}
-                  className="grid grid-cols-12 items-center px-2 py-1 rounded odd:bg-white/[0.03]"
-                >
-                  <span className="col-span-2 text-zinc-500 text-xs">{pair.num}.</span>
-                  <span className="col-span-5 text-zinc-100">{pair.w}</span>
-                  <span className="col-span-5 text-zinc-300">{pair.b || ''}</span>
-                </div>
-              ))
+              movePairs.map((pair, idx) => {
+                const whitePly = idx * 2 + 1;
+                const blackPly = idx * 2 + 2;
+                const isWhiteLatest = whitePly === sanHistory.length;
+                const isBlackLatest = blackPly === sanHistory.length;
+                return (
+                  <div
+                    key={pair.num}
+                    className="grid grid-cols-12 items-center px-2 py-1 rounded odd:bg-white/[0.03]"
+                  >
+                    <span className="col-span-2 text-zinc-500 text-xs">{pair.num}.</span>
+                    <span
+                      className={`col-span-5 px-1.5 py-0.5 rounded ${
+                        isWhiteLatest
+                          ? 'bg-[#81b64c] text-[#141310] font-bold'
+                          : 'text-zinc-100'
+                      }`}
+                    >
+                      {pair.w}
+                    </span>
+                    <span
+                      className={`col-span-5 px-1.5 py-0.5 rounded ${
+                        isBlackLatest
+                          ? 'bg-[#81b64c] text-[#141310] font-bold'
+                          : 'text-zinc-300'
+                      }`}
+                    >
+                      {pair.b || ''}
+                    </span>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

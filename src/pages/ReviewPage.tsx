@@ -125,6 +125,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
   } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const moveListRef = useRef<HTMLDivElement | null>(null);
 
   const runBatchCoach = useCallback(
     async (
@@ -305,6 +306,27 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
       goToPly(currentPly - 1);
     }
   }, [analysis, currentPly, goToPly, keyMomentPlies, keyMomentsOnly]);
+
+  // Auto-scroll Move List container to keep the active move centered and visible
+  useEffect(() => {
+    const container = moveListRef.current;
+    if (!container || currentPly <= 0) return;
+    const activeEl = container.querySelector(`[data-ply="${currentPly}"]`) as HTMLElement | null;
+    if (!activeEl) return;
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeEl.getBoundingClientRect();
+    const targetTop =
+      container.scrollTop +
+      (activeRect.top - containerRect.top) -
+      container.clientHeight / 2 +
+      activeRect.height / 2;
+    const clampedTop = Math.max(0, targetTop);
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ top: clampedTop, behavior: 'smooth' });
+    } else {
+      container.scrollTop = clampedTop;
+    }
+  }, [currentPly, rightTab, analysis]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -773,7 +795,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
         <div className="lg:col-span-7 space-y-3">
           <div className="flex gap-2.5 items-stretch">
             <EvalBar cp={activeEvalCp} mate={activeEvalMate} orientation={orientation} />
-            <div className="flex-1 max-w-[600px]">
+            <div className="flex-1 max-w-[min(580px,64vh)]">
               <BoardWithBadge
                 fen={boardFen}
                 orientation={orientation}
@@ -1261,37 +1283,58 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({
                       W {analysis.whiteAccuracy.toFixed(0)}% • B {analysis.blackAccuracy.toFixed(0)}%
                     </span>
                   </div>
-                  <div className="max-h-72 overflow-y-auto space-y-0.5 text-xs font-mono pr-1">
-                    {movePairs.map((pair) => (
-                      <div key={pair.num} className="grid grid-cols-12 items-center gap-1">
-                        <span className="col-span-2 text-zinc-500 pl-2">{pair.num}.</span>
-                        {[pair.w, pair.b].map((mv, i) => {
-                          if (!mv) return <span key={i} className="col-span-5" />;
-                          const isSelected = mv.ply === currentPly;
-                          const meta = CLASSIFICATION_META[mv.classification];
-                          return (
-                            <button
-                              key={mv.ply}
-                              onClick={() => goToPly(mv.ply)}
-                              className={`col-span-5 flex items-center justify-between px-2 py-1 rounded text-left transition ${
-                                isSelected
-                                  ? 'bg-[#81b64c]/30 text-white font-bold ring-1 ring-[#81b64c]'
-                                  : 'hover:bg-white/10 text-zinc-200'
-                              }`}
-                            >
-                              <span>{mv.san}</span>
-                              <span
-                                className="text-[10px] font-bold"
-                                style={{ color: meta.color }}
-                                title={meta.label}
+                  <div
+                    ref={moveListRef}
+                    className="relative max-h-72 overflow-y-auto space-y-0.5 text-xs font-mono pr-1"
+                  >
+                    {movePairs.map((pair) => {
+                      const rowActive =
+                        pair.w.ply === currentPly || pair.b?.ply === currentPly;
+                      return (
+                        <div
+                          key={pair.num}
+                          className={`grid grid-cols-12 items-center gap-1 rounded-md py-0.5 transition ${
+                            rowActive ? 'bg-white/[0.06]' : ''
+                          }`}
+                        >
+                          <span
+                            className={`col-span-2 pl-2 ${
+                              rowActive ? 'text-[#a3d96c] font-bold' : 'text-zinc-500'
+                            }`}
+                          >
+                            {pair.num}.
+                          </span>
+                          {[pair.w, pair.b].map((mv, i) => {
+                            if (!mv) return <span key={i} className="col-span-5" />;
+                            const isSelected = mv.ply === currentPly;
+                            const meta = CLASSIFICATION_META[mv.classification];
+                            return (
+                              <button
+                                key={mv.ply}
+                                data-ply={mv.ply}
+                                onClick={() => goToPly(mv.ply)}
+                                className={`col-span-5 flex items-center justify-between px-2 py-1 rounded-md text-left transition ${
+                                  isSelected
+                                    ? 'bg-[#81b64c] text-[#141310] font-extrabold shadow-sm ring-1 ring-[#b8e986]'
+                                    : 'hover:bg-white/10 text-zinc-200'
+                                }`}
                               >
-                                {meta.symbol}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))}
+                                <span>{mv.san}</span>
+                                <span
+                                  className={`text-[10px] font-bold px-1 rounded ${
+                                    isSelected ? 'bg-[#141310]/85' : ''
+                                  }`}
+                                  style={{ color: meta.color }}
+                                  title={meta.label}
+                                >
+                                  {meta.symbol}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
