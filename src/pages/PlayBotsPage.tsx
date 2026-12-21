@@ -315,8 +315,8 @@ export const PlayBotsPage: React.FC<PlayBotsPageProps> = ({
   ) => {
     try {
       const [beforeRes, afterRes] = await Promise.all([
-        stockfish.evaluatePosition(fenBefore, 11, 1),
-        stockfish.evaluatePosition(fenAfter, 11, 1),
+        stockfish.evaluatePosition(fenBefore, 10, 1),
+        stockfish.evaluatePosition(fenAfter, 10, 1),
       ]);
       const bLine = beforeRes.lines[0];
       const aLine = afterRes.lines[0];
@@ -420,12 +420,12 @@ export const PlayBotsPage: React.FC<PlayBotsPageProps> = ({
 
     if (checkGameOver(chess)) return true;
 
+    triggerBotMove(chess, history);
+
     if (playMode === 'coach') {
       const playedUci = `${mv.from}${mv.to}${mv.promotion || ''}`;
       evaluateLiveCoachAlert(fenBefore, fenAfter, playedUci, mv.san);
     }
-
-    triggerBotMove(chess, history);
     return true;
   };
 
